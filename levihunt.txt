@@ -228,6 +228,7 @@ T, ModeDisplay = (function()
         ["sec.whatsnew.status"] = { en = "Info Panel & Telemetry Strip", es = "Panel de info y barra de estado", zh = "信息面板与状态栏", th = "แผงข้อมูลและแถบสถานะ" },
         ["sec.whatsnew.safe"] = { en = "Safe Mode (Hide Everything)", es = "Modo seguro (Ocultar todo)", zh = "安全模式（隐藏全部）", th = "โหมดปลอดภัย (ซ่อนทั้งหมด)" },
         ["sec.whatsnew.setup"] = { en = "Auto Setup & Dragonstorm", es = "Configuración y Dragonstorm", zh = "自动配置与龙炮修复", th = "ตั้งค่าอัตโนมัติ & Dragonstorm" },
+        ["sec.whatsnew.reset"] = { en = "Boat Recovery & Team Sync", es = "Recuperación de barco y equipo", zh = "船只重置与团队同步", th = "รีเซ็ตเรือและซิงค์ทีม" },
         ["target.gate"] = { en = "Gate Spawned (Waiting to Open)", es = "Puerta aparecida (por abrir)", zh = "门已出现 待开启", th = "ประตูเกิดแล้ว (รอเปิด)" },
         ["target.heart"] = { en = "Heart", es = "Corazón", zh = "心脏", th = "หัวใจ" },
         ["target.hooked"] = { en = "Hooked", es = "Enganchado", zh = "已勾中", th = "เกี่ยวได้แล้ว" },
@@ -3062,6 +3063,13 @@ local function BuyOwnBoat(Message)
         SetStatus("Barco viejo inservible: espero el reinicio para recomprar")
         return false
     end
+    if _G.RespawnRebuy and _G.RJR_ResetCharacterAtTiki
+        and not (_G.RJR_NearBoatDealer and _G.RJR_NearBoatDealer())
+        and not (_G.RJR_LeviathanPresent and _G.RJR_LeviathanPresent()) then
+        SetStatus("Barco desaparecido lejos de Tiki: reiniciando en Tiki")
+        task.spawn(_G.RJR_ResetCharacterAtTiki, "Barco desaparecido", nil, true)
+        return false
+    end
     SetStatus(Message or "El barco desapareció: vuelo a comprar otro")
     local _, _, humB = GetCharacterParts()
     if humB and (humB.Sit or humB.SeatPart ~= nil) then
@@ -3071,14 +3079,14 @@ local function BuyOwnBoat(Message)
     end
     local start = os.clock()
     local Arrived = false
-    while _G.AutoLeviathanFull and os.clock() - start < 90 do
+    while _G.AutoLeviathanFull and not _G.RJR_Resetting and os.clock() - start < 90 do
         local _, hrp = GetCharacterParts()
         if hrp and (hrp.Position - BoatDealerCF.Position).Magnitude <= 20 then
             Arrived = true
             break
         end
         _tp(LiveFixedCF(BoatDealerCF), function()
-            return (not _G.AutoLeviathanFull) or OwnBoatUnusable(LocalPlayer, false)
+            return (not _G.AutoLeviathanFull) or _G.RJR_Resetting or OwnBoatUnusable(LocalPlayer, false)
         end)
         task.wait(0.5)
     end
@@ -4298,73 +4306,71 @@ _G.RJR_StartBoatDeadMonitor = function()
             end
             local tracked = (not isCaptain and _G.RJR_TrackedBoatTarget == _G.FollowTarget) and _G.RJR_TrackedBoat or nil
             local trackedOwner = (not isCaptain and _G.RJR_TrackedBoatTarget == _G.FollowTarget) and _G.RJR_TrackedBoatOwner or nil
-            if _G.RespawnRebuy then
-                if target then
-                    local Boats = OwnedBoatsOf(target)
-                    local hasLiveSharedBoat = tracked ~= nil and tracked.Parent ~= nil and not IsBoatDead(tracked)
-                    if #Boats > 0 or hasLiveSharedBoat then
-                        SawRealBoat = true
-                        BoatGoneSince = nil
-                        _G.RJR_ResetFailed = nil
-                    elseif SawRealBoat and SelfAlive and not _G.RJR_Resetting then
-                        BoatGoneSince = BoatGoneSince or os.clock()
-                        local goneWait = isCaptain and 10 or 4
-                        if os.clock() - BoatGoneSince >= goneWait then
-                            Trigger = isCaptain and "Barco desaparecido" or "Barco del capitán desaparecido"
-                        end
+            if (_G.RespawnRebuy or not isCaptain) and target then
+                local Boats = OwnedBoatsOf(target)
+                local hasLiveSharedBoat = tracked ~= nil and tracked.Parent ~= nil and not IsBoatDead(tracked)
+                if #Boats > 0 or hasLiveSharedBoat then
+                    SawRealBoat = true
+                    BoatGoneSince = nil
+                    _G.RJR_ResetFailed = nil
+                elseif SawRealBoat and SelfAlive and not _G.RJR_Resetting then
+                    BoatGoneSince = BoatGoneSince or os.clock()
+                    local goneWait = 4
+                    if os.clock() - BoatGoneSince >= goneWait then
+                        Trigger = isCaptain and "Barco desaparecido" or "Barco del capitán desaparecido"
                     end
-                    if not Trigger and (OwnBoatUnusable(target, not isCaptain) or (tracked ~= nil and tracked.Parent ~= nil and IsBoatDead(tracked))) then
-                        Trigger = isCaptain and "Barco destruido (vida 0)" or "Barco del capitán inservible"
-                    end
-                    if not Trigger and not isCaptain then
-                        local CChar = target.Character
-                        local CHum = CChar and CChar:FindFirstChildOfClass("Humanoid")
-                        local OChar = trackedOwner and trackedOwner.Character
-                        local OHum = OChar and OChar:FindFirstChildOfClass("Humanoid")
-                        local targetAlive = CHum ~= nil and CHum.Health > 0
-                        local ownerAlive = (not trackedOwner) or (OHum ~= nil and OHum.Health > 0)
-                        local CaptainAlive = targetAlive and ownerAlive
-                        if CaptainAlive then
-                            SawCaptainAlive = true
-                            CaptainDownSince = nil
-                            CaptainDeathFollowed = false
+                end
+                if not Trigger and (OwnBoatUnusable(target, not isCaptain) or (tracked ~= nil and tracked.Parent ~= nil and IsBoatDead(tracked))) then
+                    Trigger = isCaptain and "Barco destruido (vida 0)" or "Barco del capitán inservible"
+                end
+                if not Trigger and not isCaptain then
+                    local CChar = target.Character
+                    local CHum = CChar and CChar:FindFirstChildOfClass("Humanoid")
+                    local OChar = trackedOwner and trackedOwner.Character
+                    local OHum = OChar and OChar:FindFirstChildOfClass("Humanoid")
+                    local targetAlive = CHum ~= nil and CHum.Health > 0
+                    local ownerAlive = (not trackedOwner) or (OHum ~= nil and OHum.Health > 0)
+                    local CaptainAlive = targetAlive and ownerAlive
+                    if CaptainAlive then
+                        SawCaptainAlive = true
+                        CaptainDownSince = nil
+                        CaptainDeathFollowed = false
+                    else
+                        CaptainDownSince = CaptainDownSince or os.clock()
+                        if not SelfAlive then
+                            CaptainDeathFollowed = true
                         else
-                            CaptainDownSince = CaptainDownSince or os.clock()
-                            if not SelfAlive then
-                                CaptainDeathFollowed = true
-                            else
-                                local Needed = 15
-                                if (CHum ~= nil and CHum.Health <= 0) or (OHum ~= nil and OHum.Health <= 0) then
-                                    Needed = 1.5
-                                elseif SawCaptainAlive then
-                                    Needed = 6
-                                end
-                                if not CaptainDeathFollowed and not _G.RJR_Resetting
-                                    and os.clock() - CaptainDownSince >= Needed then
-                                    Trigger = CaptainDeathReason
-                                end
+                            local Needed = 15
+                            if (CHum ~= nil and CHum.Health <= 0) or (OHum ~= nil and OHum.Health <= 0) then
+                                Needed = 1.5
+                            elseif SawCaptainAlive then
+                                Needed = 6
+                            end
+                            if not CaptainDeathFollowed and not _G.RJR_Resetting
+                                and os.clock() - CaptainDownSince >= Needed then
+                                Trigger = CaptainDeathReason
                             end
                         end
                     end
-                    if not Trigger and isCaptain and not _G.SoloSeaFarm and hrpSelf then
-                        local boat = GetOwnBoat()
-                        local DriverSeat = boat and boat:FindFirstChild("VehicleSeat")
-                        if boat and DriverSeat and IsSittingOn(DriverSeat) then
-                            local OnBoard = CountTeammatesOnBoat(boat)
-                            local Near = CountPlayersNear(hrpSelf.Position, TEAMMATE_RANGE)
-                            local CanFill = (#Players:GetPlayers() - 1) >= TEAMMATE_WANTED
-                            if OnBoard < TEAMMATE_WANTED and Near < TEAMMATE_WANTED and CanFill
-                                and not _G.RJR_Resetting then
-                                ShortCrewSince = ShortCrewSince or os.clock()
-                                if os.clock() - ShortCrewSince >= 8 then
-                                    Trigger = "Faltan compañeros en el barco"
-                                end
-                            else
-                                ShortCrewSince = nil
+                end
+                if _G.RespawnRebuy and not Trigger and isCaptain and not _G.SoloSeaFarm and hrpSelf then
+                    local boat = GetOwnBoat()
+                    local DriverSeat = boat and boat:FindFirstChild("VehicleSeat")
+                    if boat and DriverSeat and IsSittingOn(DriverSeat) then
+                        local OnBoard = CountTeammatesOnBoat(boat)
+                        local Near = CountPlayersNear(hrpSelf.Position, TEAMMATE_RANGE)
+                        local CanFill = (#Players:GetPlayers() - 1) >= TEAMMATE_WANTED
+                        if OnBoard < TEAMMATE_WANTED and Near < TEAMMATE_WANTED and CanFill
+                            and not _G.RJR_Resetting then
+                            ShortCrewSince = ShortCrewSince or os.clock()
+                            if os.clock() - ShortCrewSince >= 8 then
+                                Trigger = "Faltan compañeros en el barco"
                             end
                         else
                             ShortCrewSince = nil
                         end
+                    else
+                        ShortCrewSince = nil
                     end
                 end
             else
@@ -4420,7 +4426,10 @@ _G.RJR_StartBoatDeadMonitor = function()
                         CaptainDeathFollowed = true
                     end
                     print("[Leviathan] Reinicio por: " .. Trigger)
-                    task.spawn(_G.RJR_ResetCharacterAtTiki, Trigger, nil, not isCaptain)
+                    local fastReset = (not isCaptain)
+                        or Trigger == "Barco desaparecido"
+                        or Trigger == "Barco destruido (vida 0)"
+                    task.spawn(_G.RJR_ResetCharacterAtTiki, Trigger, nil, fastReset)
                 else
                     _G.RJR_BoatDeadArmed = true
                 end
@@ -14295,6 +14304,25 @@ do
     WhatsNewSetupSection:AddParagraph({
         Title = "Character & Equipped Tool Helper Fixes",
         Content = "• Fixed HasDragonstormEquipped() to check Character:FindFirstChildOfClass(\"Tool\") instead of Humanoid.\n• Added live LocalPlayer.Character / Humanoid / Backpack fallbacks in CheckItem and Equip_Auto so respawn transitions do not skip equipping.",
+    })
+    WhatsNewSetupSection:AddParagraph({
+        Title = "Quick Mode Buttons in Auto Setup",
+        Content = "• Added Become Captain and Follow Closest Player buttons right below Auto Set up inside Leviathan > Main > Auto Setup.\n• Follow Closest Player picks a nearby teammate (randomizing within grouped crew, or random server player if characters aren't loaded), unlocks the player dropdown, saves config, and updates active Follower mode.",
+    })
+
+    local WhatsNewResetSection = SubTabs.WhatsNewLogs:AddSection(T("sec.whatsnew.reset"))
+    SectionKeys[#SectionKeys + 1] = { element = WhatsNewResetSection, key = "sec.whatsnew.reset" }
+    WhatsNewResetSection:AddParagraph({
+        Title = "Instant Tiki Reset Instead of Ocean Flight",
+        Content = "• Added CaptainAtTikiSince (1.5s), IsCaptainResetAtTiki(), and FollowCaptainStopFn() so Followers far at sea (> 5,000 studs from Tiki) cancel tweens/sea-mob fights and respawn at Tiki instead of flying back across the map.\n• Updated _G.RJR_ResetCharacterAtTiki to call StopTweenAll() and skip the 120s sea-mob wait when boat recovery triggers.",
+    })
+    WhatsNewResetSection:AddParagraph({
+        Title = "Shared-Boat & Different-Captain Sync",
+        Content = "• Updated GetCaptainBoat(), GetPlayerSeatedBoat(), IsCaptainOnBoat(), and BoatDeadMonitor to track the shared Beast Hunter boat (_G.RJR_TrackedBoat) and its Owner (_G.RJR_TrackedBoatOwner) even when followers target different passengers.\n• Added IsBoatOwnerAtTiki(boat) and Owner health checks so an orphaned live boat (> 0 HP) whose Owner died/respawned at Tiki triggers an immediate team reset unless Leviathan, Gate, or Frozen Heart is active.",
+    })
+    WhatsNewResetSection:AddParagraph({
+        Title = "Captain & Crew Boat-Gone Protection",
+        Content = "• Updated BuyOwnBoat() so Captains with Auto Respawn ON reset directly to Tiki instead of flying back across the sea when far from Tiki.\n• Reduced BoatGoneSince trigger to 4s and enabled automatic Follower reset whenever the tracked boat vanishes—even if the Captain flies back manually with Auto Respawn OFF.",
     })
 end
 ApplyLanguage = function()
