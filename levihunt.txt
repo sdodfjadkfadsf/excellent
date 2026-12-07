@@ -126,6 +126,10 @@ T, ModeDisplay = (function()
         ["mode.captain"] = { en = "Captain", es = "Capitán", zh = "开船", th = "กัปตัน" },
         ["mode.follower"] = { en = "Follower", es = "Seguidor", zh = "跟随", th = "ผู้ตาม" },
         ["mode.select"] = { en = "Mode Select", es = "Selección de modo", zh = "模式选择", th = "เลือกโหมด" },
+        ["mode.be.captain"] = { en = "Become Captain", es = "Ser Capitán", zh = "成为队长", th = "เป็นกัปตัน" },
+        ["mode.be.captain.desc"] = { en = "Switch to Captain mode to host and steer the hunt", es = "Cambia al modo Capitán para dirigir la caza", zh = "切换到队长模式并控制船只带队", th = "สลับเป็นโหมดกัปตันเพื่อคุมเรือและนำทีม" },
+        ["mode.setup.follower"] = { en = "Follow Closest Player", es = "Seguir al jugador más cercano", zh = "自动跟随最近玩家", th = "ติดตามผู้เล่นที่ใกล้ที่สุด" },
+        ["mode.setup.follower.desc"] = { en = "Switch to Follower mode and pick a nearby player (random if none loaded)", es = "Cambia a modo Seguidor y elige un jugador cercano (o aleatorio)", zh = "切换为跟随模式并自动选择附近玩家（未加载时随机）", th = "สลับเป็นโหมดผู้ตามและเลือกผู้เล่นใกล้เคียง (สุ่มหากยังไม่โหลด)" },
         ["notify.lang.changed"] = { en = "Language changed", es = "Idioma cambiado", zh = "语言已切换", th = "เปลี่ยนภาษาแล้ว" },
         ["notify.locked.hunt"] = { en = "In Follower mode the captain handles the hunt settings.", es = "En modo seguidor los ajustes de caza los lleva el Capitán.", zh = "跟随模式下，狩猎设置由开船的队长负责。", th = "ในโหมดผู้ตาม กัปตันจะเป็นคนจัดการตั้งค่าการล่า" },
         ["notify.locked.player"] = { en = "In Captain mode you do not pick who to follow. Switch to Follower.", es = "En modo Capitán no se elige a quién seguir. Cambia a Seguidor.", zh = "开船模式下不能选择跟随对象，请切换到跟随模式。", th = "ในโหมดกัปตันคุณไม่ต้องเลือกคนที่จะตาม ให้สลับไปโหมดผู้ตาม" },
@@ -135,6 +139,8 @@ T, ModeDisplay = (function()
         ["notify.mode.follower"] = { en = "Follower mode: pick who to follow. The captain handles the hunt settings.", es = "Modo seguidor: elige a quién seguir. Los ajustes de caza los lleva el Capitán.", zh = "跟随模式：选择要跟随的玩家，狩猎设置由开船的队长负责。", th = "โหมดผู้ตาม: เลือกคนที่จะตาม ส่วนการตั้งค่าการล่าให้กัปตันจัดการ" },
         ["notify.players.refreshed"] = { en = "Player list updated.", es = "Lista de jugadores actualizada.", zh = "玩家列表已更新。", th = "อัปเดตรายชื่อผู้เล่นแล้ว" },
         ["notify.ready"] = { en = "Auto Leviathan ready", es = "Leviathan automático listo", zh = "全自动利维坦已就绪", th = "Auto Leviathan พร้อมใช้งาน" },
+        ["notify.setup.follower.none"] = { en = "No other players in the server to follow.", es = "No hay otros jugadores en el servidor para seguir.", zh = "服务器中没有其他可跟随的玩家。", th = "ไม่มีผู้เล่นอื่นในเซิร์ฟเวอร์ให้ติดตาม" },
+        ["notify.setup.follower.picked"] = { en = "Follower mode: following", es = "Modo seguidor: siguiendo a", zh = "跟随模式：正在跟随", th = "โหมดผู้ตาม: กำลังติดตาม" },
         ["notify.title"] = { en = "YZ's Levi Hunt", es = "YZ's Levi Hunt", zh = "YZ's Levi Hunt", th = "YZ's Levi Hunt" },
         ["notstarted"] = { en = "Off", es = "Desactivado", zh = "未开启", th = "ปิด" },
         ["player.tween.speed"] = { en = "Player Move Speed", es = "Velocidad de desplazamiento", zh = "人物移动速度", th = "ความเร็วเคลื่อนที่ของผู้เล่น" },
@@ -11105,6 +11111,125 @@ do
         Callback = RunAutoSetup,
     })
     ButtonKeys[#ButtonKeys + 1] = { element = AutoSetupButton, key = "autosetup.item", descKey = "autosetup.item.desc" }
+end
+do
+    local function PickClosestOrRandomPlayer()
+        local others = {}
+        for _, p in ipairs(Players:GetPlayers()) do
+            if p ~= LocalPlayer then
+                others[#others + 1] = p
+            end
+        end
+        if #others == 0 then
+            return nil, false, nil
+        end
+        local myChar = Character or LocalPlayer.Character
+        local myRoot = myChar and (myChar:FindFirstChild("HumanoidRootPart") or myChar.PrimaryPart)
+        local myPos = (myRoot and myRoot.Position) or (HRP and HRP.Position) or nil
+        if myPos then
+            local withDist = {}
+            for _, p in ipairs(others) do
+                local pc = p.Character
+                local pr = pc and (pc:FindFirstChild("HumanoidRootPart") or pc.PrimaryPart)
+                if pr then
+                    withDist[#withDist + 1] = { player = p, dist = (myPos - pr.Position).Magnitude }
+                end
+            end
+            if #withDist > 0 then
+                table.sort(withDist, function(a, b)
+                    return a.dist < b.dist
+                end)
+                local minDist = withDist[1].dist
+                local cutoff = math.max(minDist * 1.5, minDist + 80)
+                local pool = {}
+                for _, item in ipairs(withDist) do
+                    if item.dist <= cutoff then
+                        pool[#pool + 1] = item
+                    end
+                end
+                if #pool > 1 then
+                    local filtered = {}
+                    for _, item in ipairs(pool) do
+                        if item.player.Name ~= _G.FollowTarget then
+                            filtered[#filtered + 1] = item
+                        end
+                    end
+                    if #filtered > 0 then
+                        pool = filtered
+                    end
+                end
+                local chosen = pool[math.random(1, #pool)]
+                return chosen.player, true, math.floor(chosen.dist + 0.5)
+            end
+        end
+        local fallbackPool = others
+        if #others > 1 then
+            local filtered = {}
+            for _, p in ipairs(others) do
+                if p.Name ~= _G.FollowTarget then
+                    filtered[#filtered + 1] = p
+                end
+            end
+            if #filtered > 0 then
+                fallbackPool = filtered
+            end
+        end
+        return fallbackPool[math.random(1, #fallbackPool)], false, nil
+    end
+
+    local BeCaptainButton = AutoSetupSection:AddButton({
+        Title = T("mode.be.captain"),
+        Description = T("mode.be.captain.desc"),
+        ButtonText = T("mode.captain"),
+        Variant = "Primary",
+        Callback = function()
+            if ModeDropdown then
+                pcall(ModeDropdown.SetValue, ModeDropdown, T("mode.captain"))
+            else
+                _G.Mode = "Capitán"
+                SaveConfig()
+                UpdateModeLocks()
+                SendNotify(T("sec.mode"), T("notify.mode.captain"))
+                if _G.AutoLeviathanFull then
+                    StartCaptain()
+                    StatusText = T("status.on") .. " (" .. ModeDisplay() .. ")"
+                end
+            end
+        end,
+    })
+    ButtonKeys[#ButtonKeys + 1] = { element = BeCaptainButton, key = "mode.be.captain", descKey = "mode.be.captain.desc" }
+
+    local SetupFollowerButton = AutoSetupSection:AddButton({
+        Title = T("mode.setup.follower"),
+        Description = T("mode.setup.follower.desc"),
+        ButtonText = T("mode.follower"),
+        Variant = "Secondary",
+        Callback = function()
+            local chosen, wasClosest, dist = PickClosestOrRandomPlayer()
+            if not chosen then
+                SendNotify(T("sec.mode"), T("notify.setup.follower.none"))
+                return
+            end
+            _G.Mode = "Seguidor"
+            UpdateModeLocks()
+            _G.FollowTarget = chosen.Name
+            RefreshPlayerList()
+            if PlayerDropdown then
+                pcall(PlayerDropdown.SetValue, PlayerDropdown, chosen.Name, true)
+            end
+            if ModeDropdown then
+                pcall(ModeDropdown.SetValue, ModeDropdown, T("mode.follower"), true)
+            end
+            SaveConfig()
+            if _G.AutoLeviathanFull then
+                StartFollower()
+                StatusText = T("status.on") .. " (" .. ModeDisplay() .. ")"
+            end
+            local suffix = wasClosest and (" (" .. tostring(dist) .. " studs)") or " (random)"
+            SendNotify(T("sec.mode"), T("notify.setup.follower.picked") .. " " .. chosen.Name .. suffix)
+        end,
+    })
+    ButtonKeys[#ButtonKeys + 1] = { element = SetupFollowerButton, key = "mode.setup.follower", descKey = "mode.setup.follower.desc" }
 end
 local StopButton = MainSection:AddButton({
     Title = T("stop.btn"),
