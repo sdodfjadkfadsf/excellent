@@ -167,7 +167,8 @@ T, ModeDisplay = (function()
         ["skill.melee"] = { en = "Skill Keys (Melee)", es = "Teclas de habilidad (estilo de combate)", zh = "技能按键（近战）", th = "ปุ่มสกิล (หมัด)" },
         ["skill.sword"] = { en = "Skill Keys (Sword)", es = "Teclas de habilidad (espada)", zh = "技能按键（剑）", th = "ปุ่มสกิล (ดาบ)" },
         ["solo.seafarm"] = { en = "Solo Sea Event Farming", es = "Farmeo marino en solitario", zh = "单人刷海上事件", th = "ฟาร์มอีเวนต์ทะเลแบบเดี่ยว" },
-        ["solo.boat"] = { en = "Solo Sea Farm Boat", es = "Barco para farmeo marino", zh = "刷海用船", th = "เรือสำหรับฟาร์มอีเวนต์ทะเล" },
+        ["solo.boat"] = { en = "Selected Boat", es = "Barco seleccionado", zh = "选择船只", th = "เรือที่เลือก" },
+        ["solo.boat.desc"] = { en = "Used by Auto Buy Boat & Solo Sea Farm (Beast Hunter is required to harpoon Frozen Heart)", es = "Usado al comprar barco y en farmeo marino (Beast Hunter es necesario para arponear el Corazón)", zh = "自动买船与单人刷海均使用所选船只（勾冰冻之心仍需 Beast Hunter）", th = "ใช้สำหรับซื้อเรืออัตโนมัติและฟาร์มทะเล (ต้องใช้ Beast Hunter เพื่อยิงฉมวกหัวใจ)" },
         ["solo.no.targets"] = { en = "No sea-event targets selected; solo farming is idle", es = "No hay objetivos marinos seleccionados; el farmeo está inactivo", zh = "未勾选任何海上事件目标；单人刷海处于空闲，请先选择目标", th = "ยังไม่ได้เลือกเป้าหมายอีเวนต์ทะเล การฟาร์มเดี่ยวหยุดรอ โปรดเลือกเป้าหมาย" },
         ["solo.skip.unselected"] = { en = "Solo sea farm: skipped an unselected sea event", es = "Farmeo en solitario: se omitió un evento no seleccionado", zh = "单人刷海：已跳过未选择的海上目标", th = "ฟาร์มเดี่ยว: ข้ามอีเวนต์ทะเลที่ไม่ได้เลือกแล้ว" },
         ["status.current"] = { en = "Current Status", es = "Estado actual", zh = "当前状态", th = "สถานะปัจจุบัน" },
@@ -187,6 +188,9 @@ T, ModeDisplay = (function()
         ["solo.seafarm.desc"] = { en = "Farm sea events without teammates", es = "Farmea eventos marinos sin compañeros", zh = "无需队友独自刷海上事件", th = "ฟาร์มอีเวนต์ทะเลโดยไม่ต้องมีเพื่อนร่วมทีม" },
         ["sec.autosetup"] = { en = "Auto Setup", es = "Configuración automática", zh = "自动配置", th = "ตั้งค่าอัตโนมัติ" },
         ["sec.boat"] = { en = "Boat", es = "Barco", zh = "船只", th = "เรือ" },
+        ["boat.buy"] = { en = "Buy Selected Boat", es = "Comprar barco seleccionado", zh = "购买所选船只", th = "ซื้อเรือที่เลือก" },
+        ["boat.buy.desc"] = { en = "Flies to the nearest Boat Dealer, buys the chosen boat, and boards it", es = "Vuela al vendedor de barcos más cercano, compra el barco elegido y se sube", zh = "飞往最近的买船NPC购买所选船只并自动上船", th = "บินไปหาคนขายเรือที่ใกล้ที่สุด ซื้อเรือที่เลือก และขึ้นเรือ" },
+        ["boat.buy.btn"] = { en = "Buy Boat", es = "Comprar", zh = "买船", th = "ซื้อเรือ" },
         ["sec.scrolls"] = { en = "Scrolls & Crafting", es = "Pergaminos y fabricación", zh = "卷轴与制作", th = "ม้วนและการคราฟต์" },
         ["sec.fruit"] = { en = "Fruit & Stats", es = "Frutas y estadísticas", zh = "果实与属性", th = "ผลไม้และสเตตัส" },
         ["sec.enchant"] = { en = "Auto Enchant", es = "Encantamiento automático", zh = "自动附魔", th = "เสริมพลังอัตโนมัติ" },
@@ -454,6 +458,10 @@ TranslateStatus, SetStatus = (function(LanguageCode)
         ["Barco viejo inservible: espero el reinicio para recomprar"] = { en = "Old boat unusable: waiting for the reset to rebuy", zh = "旧船不可用 等待重生后重买", th = "เรือเก่าใช้ไม่ได้: รอรีเซ็ตเพื่อซื้อใหม่" },
         ["No pude bajarme antes de comprar: voy igual al vendedor"] = { en = "Failed to unseat before buying, still heading to dealer", zh = "买船前下船失败 仍尝试前往卖船点", th = "ลงจากที่นั่งไม่สำเร็จก่อนซื้อ แต่ยังมุ่งหน้าไปหาคนขาย" },
         ["No llegué al vendedor de barcos: reintentando"] = { en = "Did not reach boat dealer, retrying", zh = "未到达卖船点 稍后重试买船", th = "ไปไม่ถึงคนขายเรือ กำลังลองใหม่" },
+        ["Compra manual ya en curso"] = { en = "Boat purchase already in progress", zh = "正在购买船只中", th = "กำลังซื้อเรืออยู่แล้ว" },
+        ["Detén el flujo activo antes de comprar manualmente"] = { en = "Navigation is busy; stop auto hunt or wait before buying", zh = "导航占用中 请等待或停止自动流程后再手动买船", th = "ระบบนำทางกำลังทำงานอยู่ โปรดรอหรือหยุดก่อนซื้อด้วยตนเอง" },
+        ["No se pudo comprar el barco seleccionado"] = { en = "Could not buy selected boat (check Beli, unlock, or gamepass)", zh = "购买所选船只失败（请检查贝里、解锁条件或通行证）", th = "ไม่สามารถซื้อเรือที่เลือกได้ (ตรวจสอบ Beli เงื่อนไขปลดล็อก หรือ Gamepass)" },
+        ["Barco comprado correctamente"] = { en = "Boat bought and ready", zh = "船只已成功购买并就绪", th = "ซื้อเรือเรียบร้อยแล้ว" },
         ["El barco desapareció: vuelo a comprar otro"] = { en = "Boat gone, flying to buy new boat", zh = "船已消失 平滑飞行去买船", th = "เรือหายไป กำลังบินไปซื้อเรือใหม่" },
         ["Barco nuevo comprado: esperando a los compañeros"] = { en = "New boat bought, waiting for teammates", zh = "新船已买 等待队友上船", th = "ซื้อเรือใหม่แล้ว กำลังรอเพื่อนร่วมทีม" },
         ["Barco hundido (Y<0): lo abandono y compro otro"] = { en = "Boat sank (Y<0), abandoning it and buying another", zh = "船沉了 (Y<0) 放弃这艘船 重新买船", th = "เรือจม (Y<0) ทิ้งเรือและซื้อลำใหม่" },
@@ -2324,13 +2332,141 @@ local CruiseWP_A = CFrame.new(-44541.7617, 30.0003204, -1244.8584)
 local CruiseWP_B = CFrame.new(-90000, 30.0003204, -1244.8584)
 CruiseWP_Far = CFrame.new(-9000000000, 30.0003204, -1244.8584)
 SailArriveDist = 40
-local function IsBeastHunterBoat(boat)
+local SoloSeaBoatOptions = {
+    "Dinghy",
+    "Sloop",
+    "Brigade",
+    "Grand Brigade",
+    "Miracle",
+    "Sentinel",
+    "Guardian",
+    "Lantern",
+    "Sleigh",
+    "Beast Hunter",
+}
+local BoatHelper = {
+    ModelToChoice = {},
+    LegacyMap = {
+        Enforcer = "Sentinel",
+        ["The Sentinel"] = "Sentinel",
+        PirateBasic = "Dinghy",
+        MarineBasic = "Dinghy",
+        PirateSloop = "Sloop",
+        MarineSloop = "Sloop",
+        PirateBrigade = "Brigade",
+        MarineBrigade = "Brigade",
+        PirateGrandBrigade = "Grand Brigade",
+        MarineGrandBrigade = "Grand Brigade",
+        ["Swan Ship"] = "Guardian",
+        Swan = "Guardian",
+        ["Flower Ship"] = "Lantern",
+        Speedboat = "Miracle",
+        Caravel = "Brigade",
+    },
+}
+function BoatHelper.NormKey(name)
+    if type(name) ~= "string" then
+        return ""
+    end
+    return string.lower((name:gsub("^the%s+", ""):gsub("[%s_%-]+", "")))
+end
+function BoatHelper.NormalizeChoice(name)
+    if type(name) ~= "string" or name == "" then
+        return "Beast Hunter"
+    end
+    if BoatHelper.LegacyMap[name] then
+        return BoatHelper.LegacyMap[name]
+    end
+    if table.find(SoloSeaBoatOptions, name) then
+        return name
+    end
+    local targetKey = BoatHelper.NormKey(name)
+    for _, opt in ipairs(SoloSeaBoatOptions) do
+        if BoatHelper.NormKey(opt) == targetKey then
+            return opt
+        end
+    end
+    for k, v in pairs(BoatHelper.LegacyMap) do
+        if BoatHelper.NormKey(k) == targetKey then
+            return v
+        end
+    end
+    return "Beast Hunter"
+end
+function BoatHelper.GetSelectedChoice()
+    local norm = BoatHelper.NormalizeChoice(_G.SoloSeaBoat)
+    if _G.SoloSeaBoat ~= norm then
+        _G.SoloSeaBoat = norm
+    end
+    return norm
+end
+function BoatHelper.GetCandidates(choice)
+    local norm = BoatHelper.NormalizeChoice(choice)
+    local isMarine = LocalPlayer and LocalPlayer.Team and LocalPlayer.Team.Name == "Marines"
+    if norm == "Dinghy" then
+        return isMarine
+            and { "Dinghy", "MarineBasic", "PirateBasic" }
+            or  { "Dinghy", "PirateBasic", "MarineBasic" }
+    elseif norm == "Sloop" then
+        return isMarine
+            and { "MarineSloop", "Sloop", "PirateSloop", "MarineBasic" }
+            or  { "PirateSloop", "Sloop", "MarineSloop", "PirateBasic" }
+    elseif norm == "Brigade" then
+        return isMarine
+            and { "MarineBrigade", "Brigade", "PirateBrigade" }
+            or  { "PirateBrigade", "Brigade", "MarineBrigade" }
+    elseif norm == "Grand Brigade" then
+        return isMarine
+            and { "MarineGrandBrigade", "Grand Brigade", "GrandBrigade", "PirateGrandBrigade" }
+            or  { "PirateGrandBrigade", "Grand Brigade", "GrandBrigade", "MarineGrandBrigade" }
+    elseif norm == "Miracle" then
+        return { "Miracle", "Speedboat" }
+    elseif norm == "Sentinel" then
+        return { "The Sentinel", "Sentinel", "Enforcer" }
+    elseif norm == "Guardian" then
+        return { "Guardian", "Swan Ship", "Swan" }
+    elseif norm == "Lantern" then
+        return { "Lantern", "Flower Ship" }
+    elseif norm == "Sleigh" then
+        return { "Sleigh" }
+    end
+    return { "Beast Hunter" }
+end
+function BoatHelper.MatchesChoice(boat, choice)
     if not boat then
         return false
     end
-    if _G.SoloSeaFarm then return boat.Name == _G.SoloSeaBoat end
-    return boat.Name == "Beast Hunter"
+    local norm = BoatHelper.NormalizeChoice(choice)
+    if BoatHelper.ModelToChoice[boat.Name] == norm then
+        return true
+    end
+    local bKey = BoatHelper.NormKey(boat.Name)
+    for _, cand in ipairs(BoatHelper.GetCandidates(norm)) do
+        if boat.Name == cand or bKey == BoatHelper.NormKey(cand) then
+            return true
+        end
+    end
+    return false
 end
+function BoatHelper.IsKnownPlayerBoat(boat)
+    if not boat then
+        return false
+    end
+    local owner = boat:FindFirstChild("Owner")
+    if not owner or owner.Value == nil or tostring(owner.Value) == "" then
+        return false
+    end
+    if BoatHelper.ModelToChoice[boat.Name] then
+        return true
+    end
+    for _, opt in ipairs(SoloSeaBoatOptions) do
+        if BoatHelper.MatchesChoice(boat, opt) then
+            return true
+        end
+    end
+    return typeof(owner.Value) == "Instance" and owner.Value:IsA("Player")
+end
+_G.SoloSeaBoat = BoatHelper.NormalizeChoice(_G.SoloSeaBoat)
 local function BoatOwnerMatch(boat, player)
     local Owner = boat and boat:FindFirstChild("Owner")
     if not Owner or not player then
@@ -2346,6 +2482,15 @@ local function BoatOwnerMatch(boat, player)
         return true
     end
     return false
+end
+local function IsBeastHunterBoat(boat)
+    if not boat then
+        return false
+    end
+    if BoatOwnerMatch(boat, LocalPlayer) then
+        return BoatHelper.MatchesChoice(boat, BoatHelper.GetSelectedChoice())
+    end
+    return BoatHelper.IsKnownPlayerBoat(boat)
 end
 function BoatOf(seat)
     local node = seat
@@ -2468,9 +2613,7 @@ local function GetOwnBoat(includeDead)
         return nil
     end
     for _, boat in ipairs(boats:GetChildren()) do
-        local owner = boat:FindFirstChild("Owner")
-        if owner and (owner.Value == LocalPlayer or tostring(owner.Value) == LocalPlayer.Name)
-            and (not _G.SoloSeaFarm or boat.Name == _G.SoloSeaBoat) then
+        if BoatOwnerMatch(boat, LocalPlayer) and BoatHelper.MatchesChoice(boat, BoatHelper.GetSelectedChoice()) then
             if (includeDead or not IsBoatDead(boat)) and not _G.RJR_AbandonedBoats[boat] then
                 local seat = boat:FindFirstChild("VehicleSeat") or boat.PrimaryPart
                     or boat:FindFirstChildWhichIsA("BasePart", true)
@@ -3058,7 +3201,30 @@ local function DebugDumpBoats()
             tostring(IsBeastHunterBoat(b))))
     end
 end
-local function BuyOwnBoat(Message)
+function BoatHelper.FindDealerCF(preferNearestPlayer)
+    local npcs = workspace:FindFirstChild("NPCs")
+    local _, hrp = GetCharacterParts()
+    local refPos = (preferNearestPlayer and hrp and hrp.Position) or BoatDealerCF.Position
+    local maxDist = preferNearestPlayer and 50000 or 500
+    local bestCF = BoatDealerCF
+    local bestDist = maxDist
+    if npcs then
+        for _, npc in ipairs(npcs:GetChildren()) do
+            if type(npc.Name) == "string" and (npc.Name:find("Boat Dealer", 1, true) or npc.Name:find("Luxury Boat", 1, true)) then
+                local part = npc:FindFirstChild("HumanoidRootPart") or npc.PrimaryPart or npc:FindFirstChildWhichIsA("BasePart", true)
+                if part then
+                    local d = (part.Position - refPos).Magnitude
+                    if d < bestDist then
+                        bestDist = d
+                        bestCF = part.CFrame
+                    end
+                end
+            end
+        end
+    end
+    return bestCF
+end
+local function BuyOwnBoat(Message, manualMode)
     if NavigationOwner then
         SetStatus("Navegación ocupada: espero antes de comprar barco")
         return false
@@ -3067,34 +3233,44 @@ local function BuyOwnBoat(Message)
         SetStatus("Reinicio en curso: espero para comprar barco")
         return false
     end
-    if OwnBoatUnusable(LocalPlayer, false) then
-        SetStatus("Barco viejo inservible: espero el reinicio para recomprar")
-        return false
+    if not manualMode then
+        if OwnBoatUnusable(LocalPlayer, false) then
+            SetStatus("Barco viejo inservible: espero el reinicio para recomprar")
+            return false
+        end
+        if _G.RespawnRebuy and _G.RJR_ResetCharacterAtTiki
+            and not (_G.RJR_NearBoatDealer and _G.RJR_NearBoatDealer())
+            and not (_G.RJR_LeviathanPresent and _G.RJR_LeviathanPresent()) then
+            SetStatus("Barco desaparecido lejos de Tiki: reiniciando en Tiki")
+            task.spawn(_G.RJR_ResetCharacterAtTiki, "Barco desaparecido", nil, true)
+            return false
+        end
     end
-    if _G.RespawnRebuy and _G.RJR_ResetCharacterAtTiki
-        and not (_G.RJR_NearBoatDealer and _G.RJR_NearBoatDealer())
-        and not (_G.RJR_LeviathanPresent and _G.RJR_LeviathanPresent()) then
-        SetStatus("Barco desaparecido lejos de Tiki: reiniciando en Tiki")
-        task.spawn(_G.RJR_ResetCharacterAtTiki, "Barco desaparecido", nil, true)
-        return false
-    end
-    SetStatus(Message or "El barco desapareció: vuelo a comprar otro")
+    local targetChoice = BoatHelper.GetSelectedChoice()
+    SetStatus(Message or ("El barco desapareció: vuelo a comprar otro"))
     local _, _, humB = GetCharacterParts()
     if humB and (humB.Sit or humB.SeatPart ~= nil) then
         if not Unseat() then
             SetStatus("No pude bajarme antes de comprar: voy igual al vendedor")
         end
     end
+    local dealerCF = BoatHelper.FindDealerCF(manualMode)
     local start = os.clock()
     local Arrived = false
-    while _G.AutoLeviathanFull and not _G.RJR_Resetting and os.clock() - start < 90 do
+    while ((manualMode and _G.RJR_ManualBuyingBoat) or (not manualMode and _G.AutoLeviathanFull)) and not _G.RJR_Resetting and os.clock() - start < 90 do
         local _, hrp = GetCharacterParts()
-        if hrp and (hrp.Position - BoatDealerCF.Position).Magnitude <= 20 then
+        if hrp and (hrp.Position - dealerCF.Position).Magnitude <= 20 then
             Arrived = true
             break
         end
-        _tp(LiveFixedCF(BoatDealerCF), function()
-            return (not _G.AutoLeviathanFull) or _G.RJR_Resetting or OwnBoatUnusable(LocalPlayer, false)
+        _tp(LiveFixedCF(dealerCF), function()
+            if _G.RJR_Resetting then
+                return true
+            end
+            if manualMode then
+                return not _G.RJR_ManualBuyingBoat
+            end
+            return (not _G.AutoLeviathanFull) or OwnBoatUnusable(LocalPlayer, false)
         end)
         task.wait(0.5)
     end
@@ -3105,16 +3281,94 @@ local function BuyOwnBoat(Message)
         return false
     end
     local CommF2 = Leviathan_CommF()
-    if CommF2 then
-        pcall(function()
-            local boatName = (_G.SoloSeaFarm and _G.SoloSeaBoat) or "Beast Hunter"
-            CommF2:InvokeServer("BuyBoat", boatName)
-        end)
+    if not CommF2 then
+        return false
     end
-    task.wait(1)
+    local preExisting = {}
+    local boatsFolder = workspace:FindFirstChild("Boats")
+    if boatsFolder then
+        for _, b in ipairs(boatsFolder:GetChildren()) do
+            if BoatOwnerMatch(b, LocalPlayer) then
+                preExisting[b] = true
+            end
+        end
+    end
+    local candidates = BoatHelper.GetCandidates(targetChoice)
+    local purchasedBoat = nil
+    for _, cand in ipairs(candidates) do
+        local ok, res = pcall(function()
+            return CommF2:InvokeServer("BuyBoat", cand)
+        end)
+        print(string.format("[Boat] BuyBoat('%s') para '%s' -> ok=%s, res=%s", tostring(cand), tostring(targetChoice), tostring(ok), tostring(res)))
+        local waitLimit = (ok and (res == true or res == nil)) and 1.2 or 0.35
+        local pollStart = os.clock()
+        while os.clock() - pollStart < waitLimit do
+            local bf = workspace:FindFirstChild("Boats")
+            if bf then
+                for _, b in ipairs(bf:GetChildren()) do
+                    if BoatOwnerMatch(b, LocalPlayer) and not IsBoatDead(b) and not _G.RJR_AbandonedBoats[b] then
+                        if not preExisting[b] then
+                            purchasedBoat = b
+                            BoatHelper.ModelToChoice[b.Name] = targetChoice
+                            break
+                        end
+                    end
+                end
+            end
+            if purchasedBoat then
+                break
+            end
+            task.wait(0.15)
+        end
+        if purchasedBoat then
+            break
+        end
+    end
     DebugDumpBoats()
-    print("[DEBUG] BuyOwnBoat llamó a BuyBoat, esperando el barco nuevo")
-    return true
+    if purchasedBoat then
+        print("[DEBUG] BuyOwnBoat compró barco:", tostring(purchasedBoat.Name), "para selección:", tostring(targetChoice))
+        return true
+    end
+    SetStatus("No se pudo comprar el barco seleccionado")
+    print("[DEBUG] BuyOwnBoat falló al comprar:", tostring(targetChoice))
+    return false
+end
+function BoatHelper.BuySelectedManual()
+    if _G.RJR_ManualBuyingBoat then
+        SetStatus("Compra manual ya en curso")
+        return
+    end
+    if NavigationOwner or _G.AutoLeviathanFull then
+        SetStatus("Detén el flujo activo antes de comprar manualmente")
+        SendNotify(T("sec.boat"), TranslateStatus("Detén el flujo activo antes de comprar manualmente"))
+        return
+    end
+    _G.RJR_ManualBuyingBoat = true
+    local bought = false
+    local targetChoice = BoatHelper.GetSelectedChoice()
+    local ok, err = pcall(function()
+        bought = BuyOwnBoat(nil, true)
+        if bought then
+            local waitStart = os.clock()
+            while _G.RJR_ManualBuyingBoat and os.clock() - waitStart < 5 do
+                local b = GetOwnBoat()
+                local s = b and b:FindFirstChild("VehicleSeat")
+                if b and s then
+                    BoardSeatRetry(s)
+                    break
+                end
+                task.wait(0.25)
+            end
+            SetStatus("Barco comprado correctamente")
+            SendNotify(T("sec.boat"), TranslateStatus("Barco comprado correctamente") .. ": " .. targetChoice)
+        else
+            SendNotify(T("sec.boat"), TranslateStatus("No se pudo comprar el barco seleccionado"))
+        end
+    end)
+    _G.RJR_ManualBuyingBoat = false
+    if not ok then
+        warn("[Boat] Manual buy error:", tostring(err))
+    end
 end
 function NearestPlayerDistance(boat)
     local _, hrp = GetCharacterParts()
@@ -11281,20 +11535,31 @@ MainSection:AddToggle("ignite.lantern", {
 })
 local BoatSection = SubTabs.LeviBoat:AddSection(T("sec.boat"))
 SectionKeys[#SectionKeys + 1] = { element = BoatSection, key = "sec.boat" }
-local SoloSeaBoatOptions = { "Sloop", "Caravel", "Brigade", "Enforcer", "Sentinel", "Guardian", "Beast Hunter" }
-if not table.find(SoloSeaBoatOptions, _G.SoloSeaBoat) then _G.SoloSeaBoat = "Beast Hunter" end
+_G.SoloSeaBoat = BoatHelper.NormalizeChoice(_G.SoloSeaBoat)
 SoloSeaBoatDropdown = BoatSection:AddDropdown("solo.boat", {
     Title = T("solo.boat"),
+    Description = T("solo.boat.desc"),
     Values = SoloSeaBoatOptions,
     Default = _G.SoloSeaBoat,
     Multi = false,
     Callback = function(Value)
-        if table.find(SoloSeaBoatOptions, Value) then
-            _G.SoloSeaBoat = Value
+        local norm = BoatHelper.NormalizeChoice(Value)
+        if table.find(SoloSeaBoatOptions, norm) then
+            _G.SoloSeaBoat = norm
             SaveConfig()
         end
     end,
 })
+local BuyBoatButton = BoatSection:AddButton({
+    Title = T("boat.buy"),
+    Description = T("boat.buy.desc"),
+    ButtonText = T("boat.buy.btn"),
+    Variant = "Primary",
+    Callback = function()
+        task.spawn(BoatHelper.BuySelectedManual)
+    end,
+})
+ButtonKeys[#ButtonKeys + 1] = { element = BuyBoatButton, key = "boat.buy", descKey = "boat.buy.desc" }
 MainSection:AddToggle("respawn.rebuy", {
     Title = T("respawn.rebuy"),
     Description = T("respawn.rebuy.desc"),
@@ -14603,6 +14868,7 @@ ApplyLanguage = function()
     end
     if SoloSeaBoatDropdown then
         pcall(function()
+            _G.SoloSeaBoat = BoatHelper.NormalizeChoice(_G.SoloSeaBoat)
             SoloSeaBoatDropdown:SetValues(SoloSeaBoatOptions)
             SoloSeaBoatDropdown:SetValue(_G.SoloSeaBoat)
         end)
