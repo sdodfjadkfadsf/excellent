@@ -209,6 +209,7 @@ T, ModeDisplay = (function()
         ["subtab.general"] = { en = "General", es = "General", zh = "通用", th = "ทั่วไป" },
         ["subtab.configs"] = { en = "Configs", es = "Perfiles", zh = "配置档", th = "โปรไฟล์" },
         ["subtab.changelog"] = { en = "Changelog", es = "Cambios", zh = "更新记录", th = "บันทึกการเปลี่ยนแปลง" },
+        ["subtab.favorites"] = { en = "Pinned", es = "Fijados", zh = "已收藏", th = "รายการโปรด" },
         ["ui.title"] = { en = "YZ Levi Hunt", es = "YZ Levi Hunt", zh = "YZ Levi Hunt", th = "YZ Levi Hunt" },
         ["ui.search"] = { en = "Search...", es = "Buscar...", zh = "搜索...", th = "ค้นหา..." },
         ["ui.theme"] = { en = "Theme", es = "Tema", zh = "主题", th = "ธีม" },
@@ -224,6 +225,12 @@ T, ModeDisplay = (function()
         ["tab.status"] = { en = "Leviathan", es = "Leviathan", zh = "利维坦", th = "ลีวายาธาน" },
         ["tab.webhook"] = { en = "Webhook", es = "Webhook", zh = "Webhook", th = "เว็บฮุก" },
         ["tab.whatsnew"] = { en = "What's new", es = "Novedades", zh = "更新日志", th = "มีอะไรใหม่" },
+        ["tab.favorites"] = { en = "Favorites", es = "Favoritos", zh = "收藏", th = "รายการโปรด" },
+        ["sec.favorites"] = { en = "Favorite Controls", es = "Controles favoritos", zh = "收藏的功能", th = "ปุ่มและตัวเลือกโปรด" },
+        ["favorites.empty.title"] = { en = "No favorites pinned yet", es = "Aún no hay favoritos", zh = "暂无收藏项", th = "ยังไม่มีรายการโปรด" },
+        ["favorites.empty.desc"] = { en = "Click the star icon on any button, toggle, dropdown, or keybind to pin it here.", es = "Pulsa el icono de estrella en cualquier botón o ajuste para fijarlo aquí.", zh = "点击任意按钮、开关或设置旁的星标，即可将其固定到此标签页。", th = "กดไอคอนดาวบนปุ่มหรือสวิตช์ใดก็ได้เพื่อปักหมุดไว้ที่นี่" },
+        ["favorites.clear"] = { en = "Clear All Favorites", es = "Borrar todos los favoritos", zh = "清空全部收藏", th = "ล้างรายการโปรดทั้งหมด" },
+        ["favorites.clear.btn"] = { en = "Clear", es = "Borrar", zh = "清空", th = "ล้าง" },
         ["sec.whatsnew.ui"] = { en = "UI Redesign & Controls", es = "Rediseño de UI y controles", zh = "界面重设计与控件升级", th = "ออกแบบ UI ใหม่และการควบคุม" },
         ["sec.whatsnew.status"] = { en = "Info Panel & Telemetry Strip", es = "Panel de info y barra de estado", zh = "信息面板与状态栏", th = "แผงข้อมูลและแถบสถานะ" },
         ["sec.whatsnew.safe"] = { en = "Safe Mode (Hide Everything)", es = "Modo seguro (Ocultar todo)", zh = "安全模式（隐藏全部）", th = "โหมดปลอดภัย (ซ่อนทั้งหมด)" },
@@ -790,6 +797,7 @@ local ConfigKeys = {
     "UITheme",
     "MenuKeybind",
     "SafeModeKeybind",
+    "RJR_Favorites",
 }
 function EnsureConfigFolder()
     if typeof(isfolder) == "function" and typeof(makefolder) == "function" then
@@ -7729,6 +7737,7 @@ _G.UITheme = _G.UITheme or "Gold"
 _G.MenuKeybind = _G.MenuKeybind or "G"
 _G.SafeModeKeybind = _G.SafeModeKeybind or "F9"
 _G.RJR_SafeMode = false
+if type(_G.RJR_Favorites) ~= "table" then _G.RJR_Favorites = {} end
 local Fluent, SaveManager, InterfaceManager = (function()
     local UIS = game:GetService("UserInputService")
     local TextService = game:GetService("TextService")
@@ -8039,6 +8048,11 @@ local Fluent, SaveManager, InterfaceManager = (function()
             Bar(0.60, 0.50, 0.46, 0.11, 0, 1)
             Bar(0.24, 0.70, 0.14, 0.13, 0, 1)
             Bar(0.60, 0.70, 0.46, 0.11, 0, 1)
+        elseif kind == "star" then
+            Bar(0.5, 0.5, 0.78, 0.14, 0, 1)
+            Bar(0.5, 0.5, 0.14, 0.78, 0, 1)
+            Bar(0.5, 0.5, 0.54, 0.13, 45, 1)
+            Bar(0.5, 0.5, 0.54, 0.13, -45, 1)
         else
             Ring(0.5, 0.5, 0.58, 0.58, 1.6)
         end
@@ -8284,6 +8298,8 @@ local Fluent, SaveManager, InterfaceManager = (function()
             Maximized = false,
             MinimizeKey = config.MinimizeKey or Enum.KeyCode.G,
             SafeKey = config.SafeModeKey or Enum.KeyCode.F9,
+            Favorites = (type(config.Favorites) == "table") and config.Favorites or {},
+            OnFavoritesChanged = config.OnFavoritesChanged,
             Tabs = {},
             ActiveTab = nil,
             SidebarCollapsed = false,
@@ -8966,6 +8982,66 @@ local Fluent, SaveManager, InterfaceManager = (function()
         New("UIPadding", { PaddingRight = UDim.new(0, 4), PaddingBottom = UDim.new(0, 8) }, SearchView)
 
         local SearchEntries = {}
+        local FavoriteEntries = {}
+        local FavoritesHost = nil
+
+        local function RestoreFavoritedRows()
+            for _, fe in ipairs(FavoriteEntries) do
+                if fe.Row and fe.OriginalParent and fe.Row.Parent ~= fe.OriginalParent then
+                    fe.Row.Parent = fe.OriginalParent
+                    fe.Row.LayoutOrder = fe.OriginalOrder
+                end
+            end
+        end
+
+        local function RefreshFavoritesView()
+            if not (FavoritesHost and FavoritesHost.Container) then return end
+            RestoreFavoritedRows()
+            local count = 0
+            local onFavTab = (Window.ActiveTab == FavoritesHost.Tab and not SearchView.Visible)
+            for _, fe in ipairs(FavoriteEntries) do
+                if Window.Favorites[fe.Key] == true then
+                    count = count + 1
+                    if onFavTab and fe.Row then
+                        fe.Row.Parent = FavoritesHost.Container
+                        fe.Row.LayoutOrder = count + 1
+                    end
+                end
+            end
+            if FavoritesHost.EmptyCard and FavoritesHost.EmptyCard.Root then
+                FavoritesHost.EmptyCard.Root.Visible = (count == 0)
+            end
+            if FavoritesHost.ManageSection and FavoritesHost.ManageSection.Root then
+                FavoritesHost.ManageSection.Root.Visible = (count > 0)
+            end
+        end
+
+        function Window:SetFavoritesHost(host)
+            FavoritesHost = host
+            RefreshFavoritesView()
+        end
+
+        function Window:ClearFavorites()
+            if type(Window.Favorites) ~= "table" then Window.Favorites = {} end
+            for k in pairs(Window.Favorites) do Window.Favorites[k] = nil end
+            RestoreFavoritedRows()
+            for _, fe in ipairs(FavoriteEntries) do
+                if fe.Render then pcall(fe.Render) end
+            end
+            RefreshFavoritesView()
+            if type(Window.OnFavoritesChanged) == "function" then
+                pcall(Window.OnFavoritesChanged, Window.Favorites)
+            end
+        end
+
+        function Window:SetFavoritesMap(map)
+            Window.Favorites = (type(map) == "table") and map or {}
+            RestoreFavoritedRows()
+            for _, fe in ipairs(FavoriteEntries) do
+                if fe.Render then pcall(fe.Render) end
+            end
+            RefreshFavoritesView()
+        end
 
         local function RefreshSearch(query)
             query = tostring(query or ""):lower():match("^%s*(.-)%s*$")
@@ -8976,8 +9052,12 @@ local Fluent, SaveManager, InterfaceManager = (function()
                 SearchView.Visible = false
                 SubTabBar.Visible = true
                 PageHolder.Visible = true
+                if FavoritesHost and Window.ActiveTab == FavoritesHost.Tab then
+                    RefreshFavoritesView()
+                end
                 return
             end
+            RestoreFavoritedRows()
             SearchView.Visible = true
             SubTabBar.Visible = false
             PageHolder.Visible = false
@@ -9154,6 +9234,9 @@ local Fluent, SaveManager, InterfaceManager = (function()
             CloseActivePopup()
             local target = (type(tabOrIndex) == "number") and Window.Tabs[tabOrIndex] or tabOrIndex
             if not target then return end
+            if FavoritesHost and target ~= FavoritesHost.Tab then
+                RestoreFavoritedRows()
+            end
             Window.ActiveTab = target
             for idx, tabObj in ipairs(Window.Tabs) do
                 local isOn = (tabObj == target)
@@ -9168,6 +9251,9 @@ local Fluent, SaveManager, InterfaceManager = (function()
             elseif target.ActiveSubTab then
                 target:SelectSubTab(target.ActiveSubTab)
             end
+            if FavoritesHost and target == FavoritesHost.Tab then
+                RefreshFavoritesView()
+            end
             UpdateBreadcrumb()
         end
 
@@ -9178,6 +9264,7 @@ local Fluent, SaveManager, InterfaceManager = (function()
             local tabObj = {
                 Title = tabOpts.Title or ("Tab " .. tabIndex),
                 Icon = tabOpts.Icon or "anchor",
+                NoFavorite = tabOpts.NoFavorite == true,
                 SubTabs = {},
                 ActiveSubTab = nil,
                 Active = false,
@@ -9519,6 +9606,7 @@ local Fluent, SaveManager, InterfaceManager = (function()
                     local sectionObj = {
                         Title = tostring(sectionTitle or "Section"),
                         Container = secBody,
+                        Root = card,
                     }
 
                     function sectionObj:SetExpanded(state)
@@ -9545,9 +9633,11 @@ local Fluent, SaveManager, InterfaceManager = (function()
                     end)
 
                     local rowCount = 0
-                    local function MakeRow(title, desc, controlWidth)
+                    local function MakeRow(title, desc, controlWidth, favId)
                         rowCount = rowCount + 1
                         local rTheme = GetTheme()
+                        local allowFav = not tabObj.NoFavorite
+                        local favKey = favId or string.format("btn:%d:%d:%d:%d", tabIndex, subIndex, sectionCount, rowCount)
                         local row = New("Frame", {
                             BackgroundColor3 = rTheme.RowBg,
                             BorderSizePixel = 0,
@@ -9566,7 +9656,7 @@ local Fluent, SaveManager, InterfaceManager = (function()
 
                         local leftCol = New("Frame", {
                             BackgroundTransparency = 1,
-                            Size = UDim2.new(1, -(controlWidth + 16), 0, 0),
+                            Size = UDim2.new(1, -(controlWidth + (allowFav and 42 or 16)), 0, 0),
                             AutomaticSize = Enum.AutomaticSize.Y,
                         }, row)
                         New("UIListLayout", { SortOrder = Enum.SortOrder.LayoutOrder, Padding = UDim.new(0, 3) }, leftCol)
@@ -9606,6 +9696,77 @@ local Fluent, SaveManager, InterfaceManager = (function()
                             Size = UDim2.new(0, controlWidth, 0, 34),
                         }, row)
 
+                        local RenderFav = nil
+                        if allowFav then
+                            local favBtn = New("TextButton", {
+                                AnchorPoint = Vector2.new(1, 0.5),
+                                Position = UDim2.new(1, -(controlWidth + 8), 0.5, 0),
+                                Size = UDim2.fromOffset(24, 24),
+                                AutoButtonColor = false,
+                                Text = "",
+                                ZIndex = 3,
+                            }, row)
+                            Round(favBtn, 3)
+                            local favStroke = Stroke(favBtn, rTheme.Border, 1, 0.65)
+                            local favScale = New("UIScale", { Scale = 1 }, favBtn)
+                            local favIcon = CreateIcon("star", rTheme.Muted, 12)
+                            favIcon.Root.AnchorPoint = Vector2.new(0.5, 0.5)
+                            favIcon.Root.Position = UDim2.fromScale(0.5, 0.5)
+                            favIcon.Root.ZIndex = 4
+                            favIcon.Root.Parent = favBtn
+
+                            RenderFav = function()
+                                local th = GetTheme()
+                                local isFav = Window.Favorites[favKey] == true
+                                if isFav then
+                                    favBtn.BackgroundColor3 = th.AccentDark
+                                    favBtn.BackgroundTransparency = 0
+                                    favStroke.Color = th.AccentBorder
+                                    favStroke.Transparency = 0.15
+                                    favIcon:SetColor(th.AccentBright)
+                                else
+                                    favBtn.BackgroundColor3 = th.InputBg
+                                    favBtn.BackgroundTransparency = 0.55
+                                    favStroke.Color = th.Border
+                                    favStroke.Transparency = 0.65
+                                    favIcon:SetColor(th.Muted)
+                                end
+                            end
+                            RenderFav()
+
+                            favBtn.MouseEnter:Connect(function()
+                                local th = GetTheme()
+                                if Window.Favorites[favKey] ~= true then
+                                    favBtn.BackgroundTransparency = 0.15
+                                    favIcon:SetColor(th.Text)
+                                end
+                            end)
+                            favBtn.MouseLeave:Connect(function()
+                                RenderFav()
+                            end)
+                            favBtn.MouseButton1Click:Connect(function()
+                                local nextState = not (Window.Favorites[favKey] == true)
+                                Window.Favorites[favKey] = nextState and true or nil
+                                RenderFav()
+                                favScale.Scale = 0.78
+                                Tw(favScale, 0.18, { Scale = 1 }, Enum.EasingStyle.Back)
+                                if type(Window.OnFavoritesChanged) == "function" then
+                                    pcall(Window.OnFavoritesChanged, Window.Favorites)
+                                end
+                                if FavoritesHost and Window.ActiveTab == FavoritesHost.Tab then
+                                    RefreshFavoritesView()
+                                end
+                            end)
+
+                            FavoriteEntries[#FavoriteEntries + 1] = {
+                                Key = favKey,
+                                Row = row,
+                                OriginalParent = secBody,
+                                OriginalOrder = rowCount,
+                                Render = RenderFav,
+                            }
+                        end
+
                         row.MouseEnter:Connect(function() Tw(row, 0.14, { BackgroundColor3 = GetTheme().RowHover }) end)
                         row.MouseLeave:Connect(function() Tw(row, 0.14, { BackgroundColor3 = GetTheme().RowBg }) end)
 
@@ -9614,6 +9775,7 @@ local Fluent, SaveManager, InterfaceManager = (function()
                             rowStroke.Color = th.Border
                             titleLbl.TextColor3 = th.Text
                             descLbl.TextColor3 = th.Muted
+                            if RenderFav then RenderFav() end
                         end)
 
                         local function Flash()
@@ -9634,7 +9796,9 @@ local Fluent, SaveManager, InterfaceManager = (function()
                             SectionTitle = sectionObj.Title,
                             Flash = Flash,
                         }
-                        SearchEntries[#SearchEntries + 1] = sEntry
+                        if allowFav then
+                            SearchEntries[#SearchEntries + 1] = sEntry
+                        end
 
                         return row, titleLbl, descLbl, rightSlot, sEntry
                     end
@@ -9642,7 +9806,7 @@ local Fluent, SaveManager, InterfaceManager = (function()
                     -- 1. Toggle (46x24 sharp switch)
                     function sectionObj:AddToggle(id, opts)
                         opts = opts or {}
-                        local _, titleLbl, descLbl, rightSlot, sEntry = MakeRow(opts.Title or id, opts.Description or "", 50)
+                        local _, titleLbl, descLbl, rightSlot, sEntry = MakeRow(opts.Title or id, opts.Description or "", 50, "opt:" .. tostring(id))
                         local val = opts.Default == true
                         local locked = false
                         local callbacks = {}
@@ -9718,7 +9882,7 @@ local Fluent, SaveManager, InterfaceManager = (function()
                     function sectionObj:AddInput(id, opts)
                         opts = opts or {}
                         local boxW = opts.Numeric and 98 or 190
-                        local _, titleLbl, descLbl, rightSlot, sEntry = MakeRow(opts.Title or id, opts.Description or "", boxW)
+                        local _, titleLbl, descLbl, rightSlot, sEntry = MakeRow(opts.Title or id, opts.Description or "", boxW, "opt:" .. tostring(id))
                         local ct = GetTheme()
                         local val = tostring(opts.Default or "")
 
@@ -9798,7 +9962,7 @@ local Fluent, SaveManager, InterfaceManager = (function()
                         local btnLabel = tostring(opts.ButtonText or opts.Title or "Run")
                         local textBounds = TextService:GetTextSize(btnLabel, 13, Enum.Font.GothamBold, Vector2.new(320, 34))
                         local btnW = math.clamp(textBounds.X + 34, 118, 196)
-                        local _, titleLbl, descLbl, rightSlot, sEntry = MakeRow(opts.Title or btnLabel, opts.Description or "", btnW)
+                        local btnRow, titleLbl, descLbl, rightSlot, sEntry = MakeRow(opts.Title or btnLabel, opts.Description or "", btnW, opts.FavId)
 
                         local variant = opts.Variant or "Primary"
                         local disabled = variant == "Disabled"
@@ -9866,7 +10030,7 @@ local Fluent, SaveManager, InterfaceManager = (function()
                             if type(opts.Callback) == "function" then task.spawn(opts.Callback) end
                         end)
 
-                        local elem = { Type = "Button" }
+                        local elem = { Type = "Button", Root = btnRow }
                         function elem:SetTitle(s)
                             local txt = tostring(s or "")
                             titleLbl.Text = txt
@@ -9884,7 +10048,7 @@ local Fluent, SaveManager, InterfaceManager = (function()
                         local multi = opts.Multi == true
                         local values = {}
                         for _, v in ipairs(opts.Values or {}) do values[#values + 1] = tostring(v) end
-                        local _, titleLbl, descLbl, rightSlot, sEntry = MakeRow(opts.Title or id, opts.Description or "", 170)
+                        local _, titleLbl, descLbl, rightSlot, sEntry = MakeRow(opts.Title or id, opts.Description or "", 170, "opt:" .. tostring(id))
 
                         local function NormalizeValue(raw)
                             if multi then
@@ -10124,7 +10288,7 @@ local Fluent, SaveManager, InterfaceManager = (function()
                         local maxV = tonumber(opts.Max) or 100
                         local rounding = tonumber(opts.Rounding) or 0
                         local val = math.clamp(tonumber(opts.Default) or minV, minV, maxV)
-                        local _, titleLbl, descLbl, rightSlot, sEntry = MakeRow(opts.Title or id, opts.Description or "", 182)
+                        local _, titleLbl, descLbl, rightSlot, sEntry = MakeRow(opts.Title or id, opts.Description or "", 182, "opt:" .. tostring(id))
 
                         local callbacks = {}
                         if type(opts.Callback) == "function" then callbacks[#callbacks + 1] = opts.Callback end
@@ -10238,7 +10402,7 @@ local Fluent, SaveManager, InterfaceManager = (function()
                     -- 6. Keybind
                     function sectionObj:AddKeybind(id, opts)
                         opts = opts or {}
-                        local _, titleLbl, descLbl, rightSlot, sEntry = MakeRow(opts.Title or id, opts.Description or "", 72)
+                        local _, titleLbl, descLbl, rightSlot, sEntry = MakeRow(opts.Title or id, opts.Description or "", 72, "opt:" .. tostring(id))
                         local val = tostring(opts.Default or "G")
                         local callbacks = {}
                         if type(opts.ChangedCallback) == "function" then callbacks[#callbacks + 1] = opts.ChangedCallback end
@@ -10352,7 +10516,7 @@ local Fluent, SaveManager, InterfaceManager = (function()
                             pDesc.TextColor3 = th.Text
                         end)
 
-                        local elem = { Type = "Paragraph" }
+                        local elem = { Type = "Paragraph", Root = cardRow }
                         function elem:SetTitle(s) pTitle.Text = tostring(s or "") end
                         function elem:SetDesc(s) pDesc.Text = tostring(s or "") end
                         return elem
@@ -10487,6 +10651,11 @@ local Window = Fluent:CreateWindow({
     Theme = _G.UITheme or "Gold",
     MinimizeKey = Enum.KeyCode[_G.MenuKeybind or "G"] or Enum.KeyCode.G,
     SafeModeKey = Enum.KeyCode[_G.SafeModeKeybind or "F9"] or Enum.KeyCode.F9,
+    Favorites = _G.RJR_Favorites,
+    OnFavoritesChanged = function(map)
+        _G.RJR_Favorites = map
+        SaveConfig()
+    end,
 })
 function _G.RJR_SetSafeMode(enabled)
     local hidden = enabled == true
@@ -10582,14 +10751,15 @@ do
     end
 end
 local Tabs = {
-    Status   = Window:AddTab({ Title = T("tab.status"), Icon = "anchor" }),
-    Combat   = Window:AddTab({ Title = T("tab.combat"), Icon = "swords" }),
-    Perf     = Window:AddTab({ Title = T("tab.perf"), Icon = "activity" }),
-    Extra    = Window:AddTab({ Title = T("tab.craft"), Icon = "package" }),
-    Enchant  = Window:AddTab({ Title = T("tab.enchant"), Icon = "sparkles" }),
-    Webhook  = Window:AddTab({ Title = T("tab.webhook"), Icon = "link" }),
-    WhatsNew = Window:AddTab({ Title = T("tab.whatsnew"), Icon = "changelog" }),
-    Config   = Window:AddTab({ Title = T("tab.config"), Icon = "settings" }),
+    Status    = Window:AddTab({ Title = T("tab.status"), Icon = "anchor" }),
+    Favorites = Window:AddTab({ Title = T("tab.favorites"), Icon = "star", NoFavorite = true }),
+    Combat    = Window:AddTab({ Title = T("tab.combat"), Icon = "swords" }),
+    Perf      = Window:AddTab({ Title = T("tab.perf"), Icon = "activity" }),
+    Extra     = Window:AddTab({ Title = T("tab.craft"), Icon = "package" }),
+    Enchant   = Window:AddTab({ Title = T("tab.enchant"), Icon = "sparkles" }),
+    Webhook   = Window:AddTab({ Title = T("tab.webhook"), Icon = "link" }),
+    WhatsNew  = Window:AddTab({ Title = T("tab.whatsnew"), Icon = "changelog" }),
+    Config    = Window:AddTab({ Title = T("tab.config"), Icon = "settings" }),
 }
 local SubTabs = {
     LeviMain       = Tabs.Status:AddSubTab({ Title = T("subtab.main") }),
@@ -10597,6 +10767,7 @@ local SubTabs = {
     LeviTeam       = Tabs.Status:AddSubTab({ Title = T("subtab.team") }),
     LeviHunt       = Tabs.Status:AddSubTab({ Title = T("subtab.hunt") }),
     LeviBoat       = Tabs.Status:AddSubTab({ Title = T("subtab.boat") }),
+    FavoritesMain  = Tabs.Favorites:AddSubTab({ Title = T("subtab.favorites") }),
     CombatMain     = Tabs.Combat:AddSubTab({ Title = T("subtab.main") }),
     CombatSkills   = Tabs.Combat:AddSubTab({ Title = T("subtab.skills") }),
     PerfMain       = Tabs.Perf:AddSubTab({ Title = T("subtab.main") }),
@@ -10624,6 +10795,7 @@ local ButtonKeys = {}
 local ParagraphKeys = {}
 local TabKeys = {
     { tab = Tabs.Status, key = "tab.status" },
+    { tab = Tabs.Favorites, key = "tab.favorites" },
     { tab = Tabs.Combat, key = "tab.combat" },
     { tab = Tabs.Perf, key = "tab.perf" },
     { tab = Tabs.Extra, key = "tab.craft" },
@@ -10638,6 +10810,7 @@ local SubTabKeys = {
     { sub = SubTabs.LeviTeam, key = "subtab.team" },
     { sub = SubTabs.LeviHunt, key = "subtab.hunt" },
     { sub = SubTabs.LeviBoat, key = "subtab.boat" },
+    { sub = SubTabs.FavoritesMain, key = "subtab.favorites" },
     { sub = SubTabs.CombatMain, key = "subtab.main" },
     { sub = SubTabs.CombatSkills, key = "subtab.skills" },
     { sub = SubTabs.PerfMain, key = "subtab.main" },
@@ -14324,6 +14497,42 @@ do
         Title = "Captain & Crew Boat-Gone Protection",
         Content = "• Updated BuyOwnBoat() so Captains with Auto Respawn ON reset directly to Tiki instead of flying back across the sea when far from Tiki.\n• Reduced BoatGoneSince trigger to 4s and enabled automatic Follower reset whenever the tracked boat vanishes—even if the Captain flies back manually with Auto Respawn OFF.",
     })
+    WhatsNewUISection:AddParagraph({
+        Title = "Favorites Tab & Star Pinning",
+        Content = "• Added a star button to every button, toggle, dropdown, slider, input, and keybind across the hub.\n• Starring any control pins the live working control into the Favorites tab and saves your pins across sessions.",
+    })
+end
+do
+    local FavoritesSection = SubTabs.FavoritesMain:AddSection(T("sec.favorites"))
+    SectionKeys[#SectionKeys + 1] = { element = FavoritesSection, key = "sec.favorites" }
+    local FavEmptyCard = FavoritesSection:AddParagraph({
+        Title = T("favorites.empty.title"),
+        Content = T("favorites.empty.desc"),
+    })
+    ParagraphKeys[#ParagraphKeys + 1] = { element = FavEmptyCard, title = "favorites.empty.title", desc = "favorites.empty.desc" }
+
+    local FavManageSection = SubTabs.FavoritesMain:AddSection(T("favorites.clear"))
+    SectionKeys[#SectionKeys + 1] = { element = FavManageSection, key = "favorites.clear" }
+    local ClearFavButton = FavManageSection:AddButton({
+        Title = T("favorites.clear"),
+        ButtonText = T("favorites.clear.btn"),
+        Variant = "Danger",
+        Callback = function()
+            if Window and Window.ClearFavorites then
+                pcall(Window.ClearFavorites, Window)
+            end
+        end,
+    })
+    ButtonKeys[#ButtonKeys + 1] = { element = ClearFavButton, key = "favorites.clear" }
+
+    if Window and Window.SetFavoritesHost then
+        Window:SetFavoritesHost({
+            Tab = Tabs.Favorites,
+            Container = FavoritesSection.Container,
+            EmptyCard = FavEmptyCard,
+            ManageSection = FavManageSection,
+        })
+    end
 end
 ApplyLanguage = function()
     for _, item in ipairs(TabKeys) do
@@ -14359,6 +14568,9 @@ ApplyLanguage = function()
     for _, item in ipairs(ParagraphKeys) do
         pcall(function()
             item.element:SetTitle(T(item.title))
+            if item.desc and item.element.SetDesc then
+                item.element:SetDesc(T(item.desc))
+            end
         end)
     end
     for _, item in ipairs(ButtonKeys) do
