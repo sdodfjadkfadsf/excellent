@@ -2811,31 +2811,90 @@ do
     local function KenChar()
         local char = LocalPlayer.Character
         if not char or not char.Parent then
-            return nil
+            return nil, nil
         end
         local hum = char:FindFirstChildOfClass("Humanoid")
         if not hum or hum.Health <= 0 then
-            return nil
+            return nil, nil
         end
-        return char
+        return char, hum
     end
-    local function KenUnlocked(char)
-        local okTag, tagged = pcall(function()
-            return game:GetService("CollectionService"):HasTag(char, "Ken")
-        end)
-        return (okTag and tagged) and true or false
-    end
-    local function KenOn()
-        local blur = game:GetService("Lighting"):FindFirstChild("Blur")
-        return (blur and blur.Enabled) and true or false
-    end
-    local function KenDodgesText()
-        local ok, text = pcall(function()
+    local function KenButton()
+        local ok, button = pcall(function()
             local gui = LocalPlayer:FindFirstChild("PlayerGui")
             local main = gui and gui:FindFirstChild("Main")
             local list = main and main:FindFirstChild("BottomHUDList")
             local buttons = list and list:FindFirstChild("UniversalContextButtons")
-            local button = buttons and buttons:FindFirstChild("BoundActionKen")
+            return buttons and buttons:FindFirstChild("BoundActionKen") or nil
+        end)
+        return ok and button or nil
+    end
+    local function KenCooldownLeft()
+        local button = KenButton()
+        local cd = button and button:FindFirstChild("CooldownLabel")
+        if cd and cd.Visible and type(cd.Text) == "string" and cd.Text ~= "" then
+            local num = tonumber((cd.Text:gsub("[^%d%.]", "")))
+            if num and num > 0 then
+                return num
+            end
+        end
+        return 0
+    end
+    local function KenUnlocked(char)
+        local okTag, tagged = pcall(function()
+            local cs = game:GetService("CollectionService")
+            return cs:HasTag(char, "Ken") or cs:HasTag(char, "KenActive") or cs:HasTag(char, "Observe")
+        end)
+        if okTag and tagged then
+            return true, false
+        end
+        if KenButton() ~= nil then
+            return true, false
+        end
+        local data = LocalPlayer:FindFirstChild("Data")
+        if data then
+            if data:FindFirstChild("KenExp") or data:FindFirstChild("Observation") then
+                return true, false
+            end
+            return false, true
+        end
+        return false, false
+    end
+    local function KenOn(char)
+        local blur = game:GetService("Lighting"):FindFirstChild("Blur")
+        if blur and blur:IsA("BlurEffect") and blur.Enabled then
+            return true
+        end
+        if char then
+            local okTag, tagged = pcall(function()
+                local cs = game:GetService("CollectionService")
+                return cs:HasTag(char, "KenActive") or cs:HasTag(char, "Observe")
+            end)
+            if okTag and tagged then
+                return true
+            end
+            local okAttr, attrOn = pcall(function()
+                return char:GetAttribute("KenActive") == true
+                    or char:GetAttribute("Ken") == true
+                    or LocalPlayer:GetAttribute("KenActive") == true
+                    or LocalPlayer:GetAttribute("Ken") == true
+            end)
+            if okAttr and attrOn then
+                return true
+            end
+            local child = char:FindFirstChild("KenActive") or char:FindFirstChild("Observation")
+            if child then
+                if child:IsA("BoolValue") then
+                    return child.Value == true
+                end
+                return true
+            end
+        end
+        return false
+    end
+    local function KenDodgesText()
+        local ok, text = pcall(function()
+            local button = KenButton()
             local label = button and button:FindFirstChild("DodgesLeftLabel")
             local value = label and label.Text
             if type(value) == "string" and value ~= "" then
@@ -2845,14 +2904,88 @@ do
         end)
         return (ok and text) or ""
     end
-    local function KenPressKey()
+    local function KenActivate(char, hum, allowKeyFallback)
         local remotes = RS:FindFirstChild("Remotes")
         local commE = remotes and remotes:FindFirstChild("CommE")
         if commE and commE:IsA("RemoteEvent") then
             pcall(function() commE:FireServer("Ken", true) end)
         end
+        if not allowKeyFallback then
+            return
+        end
+        task.wait(0.25)
+        if not _G.AutoKen or KenOn(char) or KenCooldownLeft() > 0 then
+            return
+        end
+        local button = KenButton()
+        if button and type(firesignal) == "function" then
+            pcall(firesignal, button.Activated)
+            task.wait(0.2)
+            if KenOn(char) then
+                return
+            end
+        end
+        local okFocus, focused = pcall(function()
+            return game:GetService("UserInputService"):GetFocusedTextBox()
+        end)
+        if okFocus and focused == nil and hum and hum.SeatPart == nil and CombatAPI and CombatAPI.SendKey then
+            CombatAPI.SendKey("E", 0.05)
+        end
     end
-    local KenNextAt, KenFailCount = 0, 0
+    local KenNextAt, KenFailCount, KenBusy = 0, 0, false
+    local function KenStep()
+        if not _G.AutoKen then
+            KenNextAt, KenFailCount = 0, 0
+            KenStatusKey, KenDetail = "ken.status.off", ""
+            return
+        end
+        if KenBusy then
+            return
+        end
+        KenBusy = true
+        pcall(function()
+            local char, hum = KenChar()
+            if not char then
+                KenNextAt, KenFailCount = 0, 0
+                return
+            end
+            local unlocked, confidentLocked = KenUnlocked(char)
+            if confidentLocked then
+                KenStatusKey, KenDetail = "ken.status.locked", ""
+                return
+            end
+            if KenOn(char) then
+                KenNextAt, KenFailCount = 0, 0
+                KenDetail = KenDodgesText()
+                KenStatusKey = "ken.status.on"
+                return
+            end
+            local cdLeft = KenCooldownLeft()
+            if cdLeft > 0 then
+                KenFailCount = 0
+                KenStatusKey, KenDetail = "ken.status.fail", " (" .. string.format("%.0fs", cdLeft) .. ")"
+                KenNextAt = os.clock() + math.min(cdLeft, 2)
+                return
+            end
+            if os.clock() >= KenNextAt then
+                if KenFailCount >= 3 then
+                    KenStatusKey, KenDetail = unlocked and "ken.status.fail" or "ken.status.locked", ""
+                    KenFailCount = 0
+                    KenNextAt = os.clock() + 8
+                else
+                    KenStatusKey, KenDetail = "ken.status.trying", ""
+                    KenFailCount = KenFailCount + 1
+                    KenNextAt = os.clock() + 2
+                    KenActivate(char, hum, KenFailCount == 2)
+                end
+            end
+        end)
+        KenBusy = false
+    end
+    _G.RJR_WakeKenLoop = function()
+        KenNextAt, KenFailCount = 0, 0
+        task.spawn(KenStep)
+    end
     _G.RJR_KenLoopGen = 0
     _G.RJR_StartKenLoop = function()
         _G.RJR_KenLoopGen = _G.RJR_KenLoopGen + 1
@@ -2860,32 +2993,7 @@ do
         task.spawn(function()
             while _G.RJR_KenLoopGen == myGen do
                 task.wait(0.5)
-                if not _G.AutoKen then
-                    KenNextAt, KenFailCount = 0, 0
-                    KenStatusKey, KenDetail = "ken.status.off", ""
-                else
-                    local char = KenChar()
-                    if not char then
-                        KenNextAt, KenFailCount = 0, 0
-                    elseif not KenUnlocked(char) then
-                        KenStatusKey, KenDetail = "ken.status.locked", ""
-                    elseif KenOn() then
-                        KenNextAt, KenFailCount = 0, 0
-                        KenDetail = KenDodgesText()
-                        KenStatusKey = "ken.status.on"
-                    elseif os.clock() >= KenNextAt then
-                        if KenFailCount >= 2 then
-                            KenStatusKey, KenDetail = "ken.status.fail", ""
-                            KenFailCount = 0
-                            KenNextAt = os.clock() + 30
-                        else
-                            KenStatusKey, KenDetail = "ken.status.trying", ""
-                            KenPressKey()
-                            KenFailCount = KenFailCount + 1
-                            KenNextAt = os.clock() + 2.5
-                        end
-                    end
-                end
+                KenStep()
             end
         end)
     end
@@ -7189,7 +7297,7 @@ do
                 local lighting = game:GetService("Lighting")
                 lighting.GlobalShadows = false
                 for _, item in ipairs(lighting:GetDescendants()) do
-                    if item:IsA("BlurEffect") then
+                    if item:IsA("BlurEffect") and not (_G.AutoKen and item.Name == "Blur") then
                         item.Enabled = false
                     end
                 end
@@ -12127,8 +12235,11 @@ do
         Title = T("auto.ken"),
         Default = _G.AutoKen,
         Callback = function(State)
-            _G.AutoKen = State
+            _G.AutoKen = State and true or false
             SaveConfig()
+            if _G.RJR_WakeKenLoop then
+                _G.RJR_WakeKenLoop()
+            end
         end,
     })
     HakiSection:AddToggle("auto.v3", {
